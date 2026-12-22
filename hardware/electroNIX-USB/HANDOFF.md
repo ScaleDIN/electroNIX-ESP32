@@ -10,8 +10,8 @@ Written 2026-12-22. Nothing below is started. Branch `claude/blissful-sagan-79r8
 
 **Do first:** build and test the 4-tube Z573M board (`kicad/`, routed, Gerbers
 made). All three reuse its USB, ESP32, converter and driver circuits, so a
-fault there would be copied. Suggested order after that: A, B, C. C needs a
-new HV supply design and is the largest job.
+fault there would be copied. Suggested order after that: A, B, C. C runs
+the stock firmware but needs about twice the HV current, at 200 V.
 
 **Decided by the owner:** no buzzer and no RTC on any board; 2 layers where
 possible; hand assembly; tubes in sockets; copper rules by net type.
@@ -192,18 +192,24 @@ pin, and a wrong socket can crack the glass. Face 21 × 31, digit 18, body
 
 | | Value |
 |---|---|
-| Glass | 30 mm, up to 32 mm |
-| Height | 71 mm max above the pins (75 and 68 mm are also quoted) |
+| Glass | 31 mm max diameter |
+| Height | 71 mm max above the pins |
 | Digit | 40 mm, starting 13 mm above the glass base |
 | Pins | 14, 1 mm (+0.03/-0.07), 7 mm long, РШ31 base |
-| Glass tip under the base | up to 11 mm, longer than the pins |
-| Strike / maintain | 170 V max / 150 V |
-| Cathode current | 4 min, 6 nominal, 8 max mA; collectors advise 4-6 mA |
+| Glass tip under the base | **4 mm max diameter**, up to 11 mm long (longer than the pins) |
+| Supply | **200 V min** |
+| Strike | 170 V max new, **190 V max as the tube ages** |
+| Maintain | about 150 V (not in the original sheet) |
+| Current, DC | 4 min, 8 max mA |
+| Current, 50 Hz pulsed | **2 min, 4 max mA average** |
+
+Source: the original Soviet data sheet (section 7), except where noted.
 
 **Pins: 18 mm circle, 24.5° steps (13 × 24.5 = 318.5°), wide gap between
 pins 14 and 1.** The base drawing and the tube-tester.com drawing, both
 supplied by the owner, agree. This replaces the 17.4 mm hobby figure.
-**Pin 4 faces the viewer.**
+**Pin 4 faces the viewer**: the original sheet says its digit position is only
+schematic, so check this on a tube.
 
 Positions for the board's **top view**, mm from the centre, x to the right,
 y towards the viewer (KiCad's +y if the front edge is at the bottom):
@@ -218,37 +224,54 @@ y towards the viewer (KiCad's +y if the front edge is at the bottom):
 | 6 | 7 | 6.79 | 5.90 | | 13 | 0 | -5.85 | -6.84 |
 | 7 | 3 | 8.63 | 2.56 | | 14 | 9 | -8.16 | -3.80 |
 
-- Pins 1 and 8 are the getter ("giver pill"): connect them to nothing.
+- Pins 1 and 8: the original sheet says "not connected", another source says
+  getter. Connect them to nothing.
 - Pins 4 and 12 are both anode.
 - Sockets are 3.8 mm apart, so 2.5 mm pads leave 1.3 mm.
-- **Centre hole needed, about 9 mm.** With the glass resting on the sockets
+- **Centre hole needed, 6 mm** (tip 4 mm max). With the glass resting on the sockets
   (6.8 mm), the 11 mm tip reaches 4.2 mm below the board's top face, so
   2.6 mm out of the bottom of a 1.6 mm board. Keep parts away under it.
-  Measure the tip's diameter first.
 
-### The HV supply is the main job
-These tubes need several times the current of the Z573M:
+### Drive: multiplexed, stock firmware
+Chosen over direct drive because it keeps the firmware standard and reuses the
+driver circuit.
+
+- **Firmware:** `BOARD_ELECTRONIX_3`, as on the 4-tube Z573M board. 4 tubes at
+  100 Hz, 2.5 ms slot each.
+- **Current: about 10 mA peak, 2.5 mA average per tube.** The sheet's 2-4 mA
+  average is for 50 Hz pulsed supply; if that is a half-wave sine, its peaks
+  are about 6-13 mA. No rating was found for faster multiplexing. **Test one
+  tube at 10 mA, 1/4 duty, for brightness and full digit glow first.**
+- **Anode resistor:** start at 4.7 k, 1 W ((200 - 150 V) / 10 mA, less the
+  switch drops). Settle it on the bench.
+
+### HV supply: 200 V
+- **Feedback divider: 430k / 5.23k 1 %** instead of 430k / 6.2k. The firmware
+  only accepts 150-180 V (`hvSet` in `clock_core.cpp`) and assumes a ratio of
+  70.35. With 5.23k the ratio is 83.2, so its 170 V setting gives **about
+  201 V**, with no code change.
+  - Leave the setting at 170 and the trim near 1.00. The web page reads low:
+    1 V shown is about 1.18 V real. Trim by meter so that 170 shown = 201 V.
+  - The over-voltage cut (setting + 12 V) is then about 215 V real.
+  - Print the real voltage and this scaling on the silkscreen.
+- **Load**, at 170 V for the Z573M and 200 V for the IN-18:
 
 | | Average per tube | HV current | HV power | 5 V input at 75 % |
 |---|---|---|---|---|
 | 4-tube Z573M | about 1.35 mA | 5.4 mA | 0.9 W | 0.24 A |
-| IN-18, 4 mA | 4 mA | 16 mA | 2.7 W | 0.7 A |
-| IN-18, 6 mA | 6 mA | 24 mA | 4.1 W | 1.1 A |
+| IN-18, 10 mA peak | 2.5 mA | 10 mA | 2.0 W | 0.53 A |
 
-(170 V assumed; 75 % is a guess.)
+(75 % is a guess.)
 
-- With the ESP32's 0.3-0.4 A this passes the 1.1 A fuse, so the fuse, L1, Q3
-  and USB input all need re-sizing. Use a 3 A USB-C supply and check what the
-  source offers on CC.
-- The diode/capacitor ladder sags with load. Simulate or measure it at 25 mA
-  before reusing it. A flyback or a plain boost with a 400 V FET may suit
-  better.
-- **Multiplexing 4:1 means 16-24 mA peaks**, and no peak limit was found.
-  Direct drive (every tube on all the time, about 40 cathode switches or HV
-  shift registers) avoids that, for the same total HV power. **Recommended:
-  decide this first**, because it changes the schematic and the firmware.
+- With the ESP32's 0.3-0.4 A the total is 0.8-0.9 A, close to the 1.1 A fuse.
+  Check the fuse, L1, Q3 and the USB input, and what the source offers on CC.
+- The diode/capacitor ladder sags with load. Simulate or measure it at 10 mA
+  and 200 V before reusing it. If it can't cope, use a flyback or a plain
+  boost with a 400 V FET.
+- Check voltage ratings at 215 V: ladder parts (100 V), C19 (250 V), the
+  300 V transistors, and KBIAS, which rises from about 32 V to 38 V.
 - The supply can store enough charge to give a dangerous shock. Add a bleed
-  resistor sized for the larger output capacitor.
+  resistor sized for the output capacitor.
 
 ### Mechanical
 Tubes at least 34 mm apart plus a colon gap gives roughly 150-170 mm width.
@@ -256,8 +279,10 @@ Fit a tube board on top and electronics below, or one large board. The tubes
 are tall (75 mm), so support the glass in the case, not only the sockets.
 
 ### Need before starting
-- One IN-18 to measure: the glass tip's diameter and length.
-- Direct drive or multiplexed; colon type; digits wanted (4 only?).
+- Sockets: body and shoulder diameter of 3-5, and one tried on an IN-18 pin.
+- Which pin faces the viewer (pin 4 expected).
+- Colon type; digits wanted (4 only?).
+- Bench test of one tube at 10 mA peak, 1/4 duty.
 
 ## 6. How the 4-tube board was laid out
 
@@ -293,6 +318,8 @@ Lessons:
   <https://www.mail-archive.com/neonixie-l@googlegroups.com/msg30515.html>
 - IN-17: original data sheet,
   <https://www.tube-tester.com/sites/nixie/dat_arch/IN-17_02.pdf>
-- IN-18: <https://www.tube-tester.com/sites/nixie/data/in18.htm>
+- IN-18: original data sheet (Russian),
+  <https://www.tube-tester.com/sites/nixie/dat_arch/IN-18_04.pdf>;
+  also <https://www.tube-tester.com/sites/nixie/data/in18.htm>
 - Nixie footprints to compare with:
   <https://github.com/judge2005/Eagle-and-KiCAD-Nixie-Libs> (not checked)
