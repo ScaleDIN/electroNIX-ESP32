@@ -1,0 +1,88 @@
+
+(rules PCB electroNIX-USB.dsn
+  (snapAngle 
+    fortyfive_degree
+  )
+  (rule
+    (width 250.0)
+    (clearance 200.0)
+    (clearance 125.0 (type smd_to_turn_gap))
+    (clearance 50.0 (type smd))
+    (clearance 400.0 (type HV))
+    (clearance 200.0 (type Power))
+    (clearance 500.0 (type "board_edge"))
+  )
+  (padstack "Via[0-1]_600:300_um"
+    (shape
+      (circle F.Cu 600.0 0.0 0.0)
+    )
+    (shape
+      (circle B.Cu 600.0 0.0 0.0)
+    )
+    (attach off)
+  )
+  (via 
+    "Via[0-1]_600:300_um" "Via[0-1]_600:300_um" default
+  )
+  (via 
+    "Via[0-1]_600:300_um-HV" "Via[0-1]_600:300_um" HV
+  )
+  (via 
+    "Via[0-1]_600:300_um-Power" "Via[0-1]_600:300_um" Power
+  )
+  (viaRule
+    default "Via[0-1]_600:300_um"
+  )
+  (viaRule
+    default "Via[0-1]_600:300_um"
+  )
+  (viaRule
+    HV "Via[0-1]_600:300_um-HV"
+  )
+  (viaRule
+    Power "Via[0-1]_600:300_um-Power"
+  )
+  (class default
+    "/Display/K_0" "/Display/K_1" "/Display/K_2" "/Display/K_3" "/Display/K_4" "/Display/K_5" "/Display/K_6" "/Display/K_7"
+    "/Display/K_8" "/Display/K_9" /ESP32/EN /ESP32/IO0 /ESP32/JASNOSC "/Power & USB/CC1" "/Power & USB/CC2" "/Power & USB/USB_DN"
+    "/Power & USB/USB_DP" "C_0" "C_1" "C_2" "C_3" "C_4" "C_5" "C_6"
+    "C_7" "C_8" "C_9" DTR "KOMP_170V" "Net-(C21-Pad2)" "Net-(C22-Pad2)" "Net-(C23-Pad2)"
+    "Net-(Q1-B)" "Net-(Q2-B)" "Net-(Q3-G)" "Net-(Q4-B)" "Net-(Q6-B)" "Net-(Q8-B)" "Net-(Q10-B)" "Net-(Q12-B)"
+    "Net-(Q13-B)" "Net-(Q14-B)" "Net-(Q15-B)" "Net-(Q16-B)" "Net-(Q17-B)" "Net-(Q18-B)" "Net-(Q19-B)" "Net-(Q20-B)"
+    "Net-(Q21-B)" "Net-(Q22-B)" "Net-(Q23-B)" PWM RTS "SEC_0" "SEC_1" U0RXD
+    U0TXD "W_1" "W_2" "W_3" "W_4"
+    (clearance_class default)
+    (via_rule default)
+    (rule
+      (width 250.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+  (class HV
+    +170V "/Display/A_1" "/Display/A_2" "/Display/A_3" "/Display/A_4" /Display/KBIAS "/Display/NEK_0" "/Display/NEK_1"
+    "/HV supply/CW_B1" "/HV supply/CW_B2" "/HV supply/CW_B3" "/HV supply/CW_T1" "/HV supply/CW_T2" "/HV supply/CW_T3" "/HV supply/HV_SW" "Net-(NE1-Pad2)"
+    "Net-(NE2-Pad2)" "Net-(Q4-C)" "Net-(Q5-B)" "Net-(Q5-C)" "Net-(Q6-C)" "Net-(Q7-B)" "Net-(Q7-C)" "Net-(Q8-C)"
+    "Net-(Q9-B)" "Net-(Q9-C)" "Net-(Q10-C)" "Net-(Q11-B)" "Net-(Q11-C)"
+    (clearance_class HV)
+    (via_rule HV)
+    (rule
+      (width 300.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+  (class Power
+    +3V3 +5V GND VBUS
+    (clearance_class Power)
+    (via_rule Power)
+    (rule
+      (width 500.0)
+    )
+    (circuit 
+      (use_layer F.Cu B.Cu)
+    )
+  )
+)
