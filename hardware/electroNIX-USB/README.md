@@ -21,6 +21,7 @@ Don't run `source/pcb.py` on `kicad/`: it would put the old placement back.
 | `electroNIX-USB-4tube-gerbers.zip` | Gerbers and drill files for the 4-tube base board |
 | `electroNIX-USB-tube-adapter-gerbers.zip` | Tube adapter, Ø16 mm, 4 per clock. Same as the electroNIX-2 adapter but with 1.6 mm outer holes |
 | `electroNIX-USB-pin-jig-gerbers.zip` | Gerbers for the pin-soldering jig (`jig/`, made by `source/jig.py`) |
+| `HANDOFF.md` | Plans for the next boards: 6 x Z573M, stacked NL-8422 + IN-17, and IN-18 |
 | `source/gen.py` | Generator: `python3 source/gen.py kicad` or `python3 source/gen.py kicad-6tube --tubes 6` |
 | `source/pcb.py` | Board builder: places parts from the netlist, autoroutes with Freerouting, pours GND, runs DRC (`--place-only` stops after placement) |
 | `source/fab.sh` | Gerbers, drill files and pick-and-place zip for a board |
