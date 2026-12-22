@@ -108,7 +108,7 @@ def main(out):
         'Nixie_RFT_Z573M': tube('Nixie_RFT_Z573M', 9.53 / 2, 1.55, None, oval=(2.3, 1.8), anode_clear=0.25,
             descr='RFT Z573M side-view nixie, socket pins directly on the 9.53 mm lead circle (2.12 mm pitch, '
                   '~0.3 mm pad gap - tight). Wire 7 at front (+Y). Top view.'),
-        'Nixie_RFT_Z573M_Adapter': tube('Nixie_RFT_Z573M_Adapter', 6.30, 1.55, 2.25,
+        'Nixie_RFT_Z573M_Adapter': tube('Nixie_RFT_Z573M_Adapter', 6.30, 1.60, 2.25,
             descr='RFT Z573M on the electroNIX-2 socket adapter: socket pins on the adapter outer ring, '
                   '12.6 mm circle, 2.80 mm pitch, same 13 positions as the tube. Wire 7 at front (+Y). Top view.'),
         'Neon_P2.54mm': neon(),

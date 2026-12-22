@@ -7,9 +7,10 @@ A Z566M variant comes later.
 
 **Status (work in progress):** schematics are done for 4 and 6 tubes. The
 4-tube PCB (`kicad/electroNIX-USB.kicad_pcb`, 102 × 66 mm, the original
-kit's size) and the 6-tube PCB (`kicad-6tube/`, 150 × 66 mm) are **placed
-but not routed**. Route them in KiCad (Freerouting plugin, fanout off),
-then add the GND pours on both layers.
+kit's size, 2 layers) is **placed and routed**, saved in KiCad 10 format. It
+has not been built or tested yet. The 6-tube PCB (`kicad-6tube/`,
+150 × 66 mm) is **placed but not routed** and still has the old placement.
+Don't run `source/pcb.py` on `kicad/`: it would put the old placement back.
 
 | Path | Contents |
 |---|---|
@@ -17,13 +18,16 @@ then add the GND pours on both layers.
 | `kicad-6tube/` | **6-tube** KiCad project (HH:MM:SS), same layout of sheets |
 | `electroNIX-USB-{4,6}tube-schematic.pdf` | Plots of all 5 sheets |
 | `electroNIX-USB-{4,6}tube-bom.csv` | BOMs grouped by value and footprint |
+| `electroNIX-USB-4tube-gerbers.zip` | Gerbers and drill files for the 4-tube base board |
+| `electroNIX-USB-tube-adapter-gerbers.zip` | Tube adapter, Ø16 mm, 4 per clock. Same as the electroNIX-2 adapter but with 1.6 mm outer holes |
+| `electroNIX-USB-pin-jig-gerbers.zip` | Gerbers for the pin-soldering jig (`jig/`, made by `source/jig.py`) |
 | `source/gen.py` | Generator: `python3 source/gen.py kicad` or `python3 source/gen.py kicad-6tube --tubes 6` |
 | `source/pcb.py` | Board builder: places parts from the netlist, autoroutes with Freerouting, pours GND, runs DRC (`--place-only` stops after placement) |
 | `source/fab.sh` | Gerbers, drill files and pick-and-place zip for a board |
 | `source/footprint.py` | Writes the Z573M footprint: `python3 source/footprint.py kicad/electronix.pretty` |
 
-The files are in KiCad 7 format, so KiCad 7, 8 and 9 all open them (8 and 9
-upgrade on save). Once you start editing in KiCad, the KiCad files are the
+Apart from the 4-tube board and project file (KiCad 10), the files are in
+KiCad 7 format, so KiCad 7 and later open them (and upgrade on save). Once you start editing in KiCad, the KiCad files are the
 source and the generator is only a record of the first pass. Don't re-run it
 over hand edits.
 
@@ -85,8 +89,35 @@ Z5730M is the same tube without the contrast-filter coating.
   Minimum drill is 0.2 mm for the module's exposed-pad vias.
 - **Known DRC item:** the USB-C footprint's locating pegs are 0.19 mm from
   its own pads (stock GCT USB4105 footprint). Exclude it in DRC.
-- **Net classes:** HV (0.4 mm clearance) for +170 V, anodes, the ladder
-  and the neon nets; Power (0.5 mm track) for GND/+5V/+3V3/VBUS.
+- **Net classes (4-tube board; clearance / track, mm):** HV_Switch 0.4/1.0
+  (switch node, drawn as solid copper), HV 0.4/0.3 (+170 V, anodes, ladder,
+  KBIAS, neons), Power_5V 0.2/0.8 (+5V, VBUS), Power_3V3 0.2/0.5,
+  GND 0.2/0.5, USB 0.2/0.25 (D+/D- pair), Clock 0.3/0.25 (converter PWM),
+  Analog 0.3/0.2 (HV sense, light sensor), Default 0.2/0.2. The 6-tube
+  board still has only HV, Power and Default.
+- **4-tube layout:** the converter runs outwards from the USB connector
+  (fuse, bulk cap, L1, Q3, ladder, C19 at the left edge). No signal except
+  PWM and VBUS uses the top layer above it, so the ground there stays whole.
+  R10 sits at the converter so +170 V stays away from the ESP32.
+- **Tube mounting (4-tube board):** each tube is soldered to the inner ring of
+  a round 13-pin adapter, which plugs into the base board. Both boards use the
+  same socket pins (1.35 mm body, 1.48 mm ridge, 0.5 mm tail), collar on top:
+  26 per tube, 104 per clock. Holes are 1.6 mm on both boards. The gap in the
+  ring faces the USB edge. Base pins stick out about 5 mm underneath and carry
+  up to 170 V, so trim them or leave room.
+- **Pin jig:** `jig/pin-jig.kicad_pcb`, a blank 1.6 mm PCB with 0.65 mm holes
+  that hold the pin tails upright. Stack from the bottom: jig, two bare spare
+  clock PCBs (3.2 mm gap, needed because the pin bodies reach 1.9 mm below the
+  board), then the clock PCB or a round adapter. Bolt the corners with M3 x 12,
+  heads underneath: the tails stick out 0.3 mm below the jig, so it can't sit
+  flat on the table. Solder the pins before any other part.
+- **4-tube hand assembly:** 60 of the chip parts use KiCad's longer
+  HandSolder pads (the strip beside the ESP32, C6-C9, C20, R3 and R11, has
+  no room for them). The ESP32's ground pad has two 1.5 mm holes, so it can
+  be soldered from the top side. These holes exist only on the board: if you
+  run *Update PCB from Schematic*, don't replace the U4 footprint. Test pads:
+  TP1 GND, TP2 +5 V, TP3 +3.3 V, TP4 +170 V. C1, C17, C18 and D8 have their
+  labels under the part; use `electroNIX-USB-4tube-assembly.pdf`.
 
 ## Open points (check before or during layout)
 
