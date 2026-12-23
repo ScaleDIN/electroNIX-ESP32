@@ -15,6 +15,7 @@ Don't run `source/pcb.py` on `kicad/`: it would put the old placement back.
 | Path | Contents |
 |---|---|
 | `kicad/` | **4-tube** KiCad project (HH:MM): root sheet plus 4 sub-sheets, project symbol library (`electronix.kicad_sym`: Z573M, `+170V`) and footprint library (`electronix.pretty`: `Nixie_RFT_Z573M`) |
+| `kicad-4tube-led/` | **4-tube, LED colon** variant: two SK6812MINI-E instead of the neons (see below). Outputs are `electroNIX-USB-4tube-led-*` |
 | `kicad-6tube/` | **6-tube** KiCad project (HH:MM:SS), same layout of sheets |
 | `electroNIX-USB-{4,6}tube-schematic.pdf` | Plots of all 5 sheets |
 | `electroNIX-USB-{4,6}tube-bom.csv` | BOMs grouped by value and footprint |
@@ -53,6 +54,26 @@ over hand edits.
    level shift into MMBTA92, 5k6 or 3k9 anode resistor). 10 shared MMBTA42
    cathode switches. The 1N4148 off-cathode clamp to a ~32 V bias is kept
    from PCB-036. Colon neons.
+
+## LED colon variant (`kicad-4tube-led/`)
+
+Same board as `kicad/` except for the colon. Routed, not built or tested.
+
+- **LEDs:** D21 (upper) and D22 (lower), SK6812MINI-E, soldered on the bottom
+  and shining up through 3.4 x 3.0 mm cutouts. The lens reaches 0.84 mm into
+  the 1.6 mm board, so it sits about 0.76 mm below the top surface.
+- **Removed:** NE1, NE2, Q22, Q23, R38-R41 and their +170 V tracks.
+- **Supply:** +5 V through D23 (1N4148W), about 4.2 V. The LED is rated
+  3.7-5.5 V. The drop also lowers the data threshold (0.7 x supply) to about
+  3.0 V, so the ESP32's 3.3 V output drives it without a level shifter.
+- **JP1** selects the LED supply and is bridged to 5 V in copper. For 3.3 V
+  (below the LED's rating, experiment only) **cut the 5 V bridge first**, then
+  solder the 3V3 side. Closing both feeds about 4.2 V into the +3V3 rail.
+- **Data:** IO4 through R44 (330R) to D21, then D22. IO5 is unused.
+- **Firmware:** set `BOARD 8` (`BOARD_ELECTRONIX_USB_LED`) in
+  `electroNIX/board.h`. Colour, brightness and fades are set in the web UI.
+  It compiles but hasn't run on hardware. Don't use the `BOARD_ELECTRONIX_3`
+  profile here: it drives IO4 as a neon PWM output.
 
 ## Z573M (RFT data book p.101/103)
 
