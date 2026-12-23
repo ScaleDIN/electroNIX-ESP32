@@ -44,7 +44,7 @@ transition:opacity .35s}
 .tube.small span{font-size:34px}
 .tube.off span{opacity:.06;text-shadow:none}
 .colon{display:flex;flex-direction:column;gap:14px;align-items:center}
-body.cap-ws2812 .colon{gap:7px}
+body.cap-wsaccent .colon{gap:7px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);
 box-shadow:0 0 8px var(--glow),0 0 18px var(--glow);transition:opacity .3s,background .3s,box-shadow .3s}
 .dot.off{opacity:.08 !important;box-shadow:none !important}
@@ -92,6 +92,7 @@ body:not(.cap-sensor)  .cap-sensor,
 body:not(.cap-buzzer)  .cap-buzzer,
 body:not(.cap-led)     .cap-led,
 body:not(.cap-ws2812)  .cap-ws2812,
+body:not(.cap-wsaccent) .cap-wsaccent,
 body:not(.cap-neon1opt) .cap-neon1opt,
 body:not(.cap-sec)     .cap-sec,
 body:not(.cap-rtc)     .cap-rtc { display:none }
@@ -106,11 +107,11 @@ body.cap-ws2812 .cap-neon-colon { display:none }
  <div class="tube" id="t0"><span>0</span></div>
  <div class="tube" id="t1"><span>0</span></div>
  <div class="colon" id="colonCol">
-   <div class="dot cap-ws2812" id="ca0"></div>
+   <div class="dot cap-wsaccent" id="ca0"></div>
    <div class="dot" id="c0"></div>
-   <div class="dot cap-ws2812" id="ca1"></div>
+   <div class="dot cap-wsaccent" id="ca1"></div>
    <div class="dot" id="c0b"></div>
-   <div class="dot cap-ws2812" id="ca2"></div>
+   <div class="dot cap-wsaccent" id="ca2"></div>
  </div>
  <div class="tube" id="t2"><span>0</span></div>
  <div class="tube" id="t3"><span>0</span></div>
@@ -218,13 +219,13 @@ body.cap-ws2812 .cap-neon-colon { display:none }
 </fieldset>
 
 <fieldset class="cap-ws2812"><legend>Colon LEDs</legend>
- <div class="row"><label>Colour<small>same for all five LEDs</small></label>
+ <div class="row"><label>Colour<small>same for every colon LED</small></label>
    <input type="color" id="colonHex"></div>
  <div class="row"><label>Brightness</label>
    <span><input type="range" id="colonBr" min="0" max="100"><b id="colonBrV"></b>%</span></div>
- <div class="row"><label>Centre glow outer LEDs<small>dot brightness in Centre glow mode</small></label>
+ <div class="row cap-wsaccent"><label>Centre glow outer LEDs<small>dot brightness in Centre glow mode</small></label>
    <span><input type="range" id="colonOuterPct" min="0" max="100"><b id="colonOuterPctV"></b>%</span></div>
- <div class="row"><label>Spare LEDs<small>the three that aren't colon dots</small></label>
+ <div class="row cap-wsaccent"><label>Spare LEDs<small>the three that aren't colon dots</small></label>
    <select id="colonAccent">
    <option value="0">Off</option>
    <option value="1">Dim glow</option>
@@ -240,7 +241,7 @@ body.cap-ws2812 .cap-neon-colon { display:none }
    <span><input type="range" id="fadeCurveFloor" min="0" max="100"><b id="fadeCurveFloorV"></b>%</span></div>
  <div class="row"><label>Reverse LED order<small>if the wrong end of the strip lights up</small></label>
    <input type="checkbox" id="colonReversed"></div>
- <div class="row"><small>Five LEDs in a line between digits 2 and 3; the 2nd and
+ <div class="row cap-wsaccent"><small>Five LEDs in a line between digits 2 and 3; the 2nd and
   4th are the colon dots, so <b>alternate</b> steps the upper dot then the lower 
   (note: "Match the colon" has no effect when Alternate is selected).
   The bottommost LED blinks on its own if the clock's time isn't trusted (no
@@ -435,6 +436,8 @@ async function load(){
  const c=await(await fetch('/api/config')).json();
  NT=c.tubes; buildTrims(NT); buildTest();
  (c.caps||[]).forEach(cap=>document.body.classList.add('cap-'+cap));
+ // Two-LED colons have no centre LED, so there is nothing for Centre glow to do.
+ if(c.hasWs2812&&c.wsPerCol<3){const o=$('colon').querySelector('option[value="5"]');if(o)o.remove();if(c.colon==5)c.colon=1}
  $('hostname').textContent=c.host;
  $('boardname').textContent=c.board;
  document.title=c.host;

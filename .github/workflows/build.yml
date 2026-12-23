@@ -20,10 +20,14 @@ jobs:
       fail-fast: false
       matrix:
         # 4 = electroNIX 4, 3 = electroNIX 3, 7 = electroNIX 4+S / 6T,
-        # 102 = Nick2 IN-12, 103 = Nick2 IN-12 6T. (2 is obsolete and
+        # 8 = electroNIX USB LED, 102 = Nick2 IN-12, 103 = Nick2 IN-12 6T. (2 is obsolete and
         # deliberately #errors.)
-        board: [4, 3, 7, 102, 103]
+        board: [4, 3, 7, 8, 102, 103]
         rtc: [0, 1]
+        exclude:
+          # GPIO1/3 are its USB serial port, so there is no RTC build.
+          - board: 8
+            rtc: 1
     steps:
       - uses: actions/checkout@v4
 

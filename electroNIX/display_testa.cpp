@@ -1,7 +1,7 @@
 // ============================================================================
 //  display_testa.cpp — TESTA-QUADRA boards converted to ESP32
 //
-//  Covers four boards that share an electrical design:
+//  Covers five boards that share an electrical design:
 //    electroNIX 4+S 6 x IN-12, IRLR3110Z; seconds tubes added to the electroNIX 4,
 //                   both colon positions wired in parallel. Also the target for
 //                   fresh ESP32 retrofits of the electroNIX 2 PCB
@@ -9,6 +9,8 @@
 //    electroNIX 4   PCB-061, 2014, 4 x LC-513/531, IRLR3110Z boost switch
 //    electroNIX 3   PCB-036, 2013, 4 x ZM1080T, single colon neon, IRLR3110Z
 //    fourTINY       rev 11-11-2013, 4 x LC-516
+//    electroNIX USB LED  2026, 4 x Z573M, electroNIX 3 circuit with two SK6812
+//                   LEDs as the colon (see "Colon LEDs" below)
 //
 //  All drive ten cathodes and N anodes from discrete NPN switches behind
 //  33 k base resistors, regulate a 170 V boost converter in software from a
@@ -51,7 +53,8 @@
 //  display_setBrightness() call corrects it a few seconds later.
 // ============================================================================
 #include "board.h"
-#if BOARD == BOARD_ELECTRONIX_4 || BOARD == BOARD_ELECTRONIX_3 || BOARD == BOARD_ELECTRONIX_4_6T
+#if BOARD == BOARD_ELECTRONIX_4 || BOARD == BOARD_ELECTRONIX_3 || BOARD == BOARD_ELECTRONIX_4_6T || \
+    BOARD == BOARD_ELECTRONIX_USB_LED
 
 #include "display.h"
 #include "clock_core.h"
@@ -91,19 +94,23 @@
   static const uint8_t PIN_NEON0 = 4;   // SEC_0, unchanged from 4-tube boards
   static const uint8_t PIN_NEON1 = 5;   // SEC_1, unchanged from 4-tube boards
 #else
-  // Four-tube boards: electroNIX 4 and electroNIX 3.
+  // Four-tube boards: electroNIX 4, electroNIX 3 and electroNIX USB LED.
   // fourTINY users should select BOARD_ELECTRONIX_4 — the pin maps are
   // identical; only the IRF840 boost FET differs (fit a gate driver or a
   // logic-level replacement, then the same firmware applies).
-  // Serial is disabled on all builds (BOARD_USE_SERIAL 0); GPIO1 and GPIO3
-  // are free for the optional DS3231 RTC module (I2C SDA and SCL).
+  // Except on the USB board, serial is disabled (BOARD_USE_SERIAL 0) and
+  // GPIO1 and GPIO3 are free for the optional DS3231 RTC module (I2C SDA and SCL).
   static const uint8_t ANODE_PINS[BOARD_TUBES] = {16, 17, 18, 19};
   static const uint8_t CATHODE_PINS[10] = {13, 14, 21, 22, 23, 25, 26, 27, 32, 33};
+#if BOARD_HAS_WS2812
+  static const uint8_t PIN_COLON_LED = 4;   // SK6812 data, D21 then D22
+#else
   static const uint8_t PIN_NEON0 = 4;
   static const uint8_t PIN_NEON1 = 5;   // stock electroNIX 3 has no SEC_1 net --
                                           // this is where to land the bodge if
                                           // you add one (see WIRING.md). Driving
                                           // an unpopulated pin is harmless.
+#endif
 #endif
 static const uint8_t PIN_HV_PWM   = 2;     // boot pull-down keeps the FET off
 // GPIO0 is a strapping pin (LOW at reset = UART download mode). The buzzer
@@ -113,7 +120,9 @@ static const uint8_t PIN_HV_PWM   = 2;     // boot pull-down keeps the FET off
 // clock_core.h), so GPIO0 is nearly always LOW; the pull-up covers the gap.
 // Former GPIO12 is now free on 4-tube boards; on 6-tube boards it carries
 // anode W_5 (electroNIX 4+S) or SEC_1 colon neon (electroNIX 2).
+#if BOARD_HAS_BUZZER
 static const uint8_t PIN_BUZZER   = 0;
+#endif
 static const uint8_t PIN_HV_SENSE = 35;    // KOMP_170V
 static const uint8_t PIN_LIGHT    = 34;    // JASNOSC
 
@@ -233,6 +242,7 @@ void IRAM_ATTR onMuxTick() {
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
 static void hvPwmSetup()          { ledcAttach(PIN_HV_PWM, HV_PWM_FREQ, HV_PWM_RES); }
 static void hvPwmRaw(uint32_t d)  { ledcWrite(PIN_HV_PWM, d); }
+#if !BOARD_HAS_WS2812
 static void neonPwmSetup() {
   ledcAttach(PIN_NEON0, NEON_PWM_FREQ, NEON_PWM_RES);
   ledcAttach(PIN_NEON1, NEON_PWM_FREQ, NEON_PWM_RES);
@@ -240,6 +250,7 @@ static void neonPwmSetup() {
 static void neonPwmWrite(uint8_t which, uint32_t duty) {
   ledcWrite(which ? PIN_NEON1 : PIN_NEON0, duty);
 }
+#endif
 #if BOARD_HAS_LED_BL
 static void blPwmSetup()          { ledcAttach(PIN_LEDBL, 1000, 8); }
 static void blPwmWrite(uint32_t d){ ledcWrite(PIN_LEDBL, d); }
@@ -254,11 +265,13 @@ static void hvPwmSetup()          { ledcSetup(0, HV_PWM_FREQ, HV_PWM_RES); ledcA
 static void hvPwmRaw(uint32_t d)  { ledcWrite(0, d); }
 // Channels 0 and 2 are already taken by the HV gate and (where fitted) the
 // LED backlight; the neons get 3 and 4.
+#if !BOARD_HAS_WS2812
 static void neonPwmSetup() {
   ledcSetup(3, NEON_PWM_FREQ, NEON_PWM_RES); ledcAttachPin(PIN_NEON0, 3);
   ledcSetup(4, NEON_PWM_FREQ, NEON_PWM_RES); ledcAttachPin(PIN_NEON1, 4);
 }
 static void neonPwmWrite(uint8_t which, uint32_t duty) { ledcWrite(which ? 4 : 3, duty); }
+#endif
 #if BOARD_HAS_LED_BL
 static void blPwmSetup()          { ledcSetup(2, 1000, 8); ledcAttachPin(PIN_LEDBL, 2); }
 static void blPwmWrite(uint32_t d){ ledcWrite(2, d); }
@@ -271,6 +284,7 @@ static void muxTimerSetup() {
 }
 #endif
 
+#if !BOARD_HAS_WS2812
 // Maps a 0..1 brightness fraction onto a PWM duty, with the sustain floor
 // described above. 0 stays genuinely 0 (lamp fully off); anything above 0
 // jumps to at least NEON_PWM_FLOOR rather than fading smoothly through it.
@@ -290,6 +304,7 @@ static uint32_t neonDuty(float k) {
   return NEON_PWM_FLOOR +
          (uint32_t)((k - floorFrac) / (1.0f - floorFrac) * (full - NEON_PWM_FLOOR));
 }
+#endif
 
 static inline void hvPwmWrite(uint32_t duty) {
 #if HV_PWM_INVERT
@@ -390,6 +405,127 @@ static bool colon0On = false, colon1On = false;
 // invisible for that whole window instead of showing the clock is alive.
 static uint8_t effBright = 60;
 
+#if BOARD_HAS_WS2812
+// ---- Colon LEDs (SK6812MINI-E) ---------------------------------------------
+// Same approach as display_nick2.cpp (IDF RMT driver, delta-sigma dithering),
+// but only the two dots and with SK6812 timing. 50 ns/tick:
+//   T0H 300 ns, T0L 900 ns, T1H 600 ns, T1L 600 ns (each +/-150 ns).
+// Two LEDs are 48 items, which fits one 64-item RMT block, so the 40 kHz
+// multiplex interrupt can't starve a transfer.
+#include <driver/rmt.h>
+#define WS_COUNT (BOARD_WS_PER_COL * BOARD_WS_COLS)
+static_assert(WS_COUNT * 24 < 64, "colon chain must fit one RMT block");
+
+static const rmt_channel_t WS_CHAN = RMT_CHANNEL_0;
+static const rmt_item32_t WS_BIT0 = { .duration0 =  6, .level0 = 1, .duration1 = 18, .level1 = 0 };
+static const rmt_item32_t WS_BIT1 = { .duration0 = 12, .level0 = 1, .duration1 = 12, .level1 = 0 };
+
+// px[] is in logical order, 0 = upper dot. After display_init() only
+// colonLedTask() may call this, so the buffer has a single writer.
+static void colonLedWrite(const uint8_t px[WS_COUNT][3]) {
+  static rmt_item32_t buf[WS_COUNT * 24];
+  int n = 0;
+  for (int c = 0; c < WS_COUNT; c++) {
+    const uint8_t *p = px[cfg.colonReversed ? WS_COUNT - 1 - c : c];
+    const uint8_t grb[3] = { p[1], p[0], p[2] };
+    for (uint8_t v : grb)
+      for (int i = 7; i >= 0; i--) buf[n++] = (v & (1 << i)) ? WS_BIT1 : WS_BIT0;
+  }
+  rmt_write_items(WS_CHAN, buf, n, true);
+  // The >80 us latch comes from the task's own delay between writes.
+}
+
+static void colonLedSetup() {
+  rmt_config_t rc = {};
+  rc.rmt_mode                 = RMT_MODE_TX;
+  rc.channel                  = WS_CHAN;
+  rc.gpio_num                 = (gpio_num_t)PIN_COLON_LED;
+  rc.clk_div                  = 4;             // 80 MHz / 4 = 50 ns/tick
+  rc.mem_block_num            = 1;
+  rc.tx_config.idle_output_en = true;
+  rc.tx_config.idle_level     = RMT_IDLE_LEVEL_LOW;
+  rmt_config(&rc);
+  rmt_driver_install(WS_CHAN, 0, 0);
+  // The LEDs keep their last colour across an ESP32 reset, so clear them.
+  const uint8_t off[WS_COUNT][3] = {{0}};
+  colonLedWrite(off);
+}
+
+// Runs every 2 ms so the dithering of low levels is too fast to see. Started
+// from display_init(), so the untrusted-time warning works during boot.
+static void colonLedTask(void *) {
+  static float   err[WS_COUNT][3] = {{0}};
+  static uint8_t last[WS_COUNT][3] = {{0}};
+  for (;; vTaskDelay(pdMS_TO_TICKS(2))) {
+    uint8_t px[WS_COUNT][3] = {{0}};
+
+    if (!muxHold) {                            // parked = LEDs off
+      bool even = core_secondIsEven();
+      uint16_t ms = core_msIntoSecond();
+      uint16_t fMs = constrain(cfg.fadeMs, 1, 900);
+      float p = (float)ms / fMs; if (p > 1.0f) p = 1.0f;
+
+      auto curve = [](float x) -> float {
+        switch (cfg.fadeCurve) {
+          case 1:  return sqrtf(x);
+          case 2:  return x * x * (3.0f - 2.0f * x);
+          default: return x * x * x;
+        }
+      };
+      const float fl = cfg.fadeCurveFloor / 100.0f;
+      float g_on  = fl + (1.0f - fl) * curve(p);
+      float g_off = fl + (1.0f - fl) * curve(1.0f - p);
+
+      float hi = 0, lo = 0;
+      switch (colonMode) {
+        case COLON_OFF:                                          break;
+        case COLON_CENTERGLOW:  // no centre LED on this board
+        case COLON_STEADY:    hi = lo = 1.0f;                    break;
+        case COLON_BLINK:     hi = lo = even ? g_on : g_off;     break;
+        case COLON_ALTERNATE: hi = even ? g_on : g_off;
+                              lo = even ? g_off : g_on;          break;
+        case COLON_BREATHE: {
+          const float bf = cfg.accentDim / 100.0f;
+          float t = (ms / 1000.0f + (even ? 0.0f : 1.0f)) * 0.5f;
+          hi = lo = bf + (1.0f - bf) * curve(0.5f - 0.5f * cosf(t * 6.283185f));
+          break;
+        }
+      }
+      // Time not trusted: upper dot off, lower dot blinks, whatever the mode.
+      if (!core_timeTrusted()) { hi = 0; lo = even ? g_on : g_off; }
+
+      // Same perceptual gamma as the tubes, so the colon tracks them at night.
+      float base = (effBright / 100.0f) * (effBright / 100.0f) * (cfg.colonBr / 100.0f);
+      hi *= base; lo *= base;
+      colon0On = hi > 0.002f;                  // web preview and getStatus
+      colon1On = lo > 0.002f;
+
+      const uint8_t rgb[3] = { cfg.colonR, cfg.colonG, cfg.colonB };
+      const float maxC = max(max(rgb[0], rgb[1]), rgb[2]);
+      auto setLed = [&](int i, float k) {
+        // Carry less of the rounding error as the LED nears black, so the end
+        // of a fade doesn't turn into isolated single-step flashes.
+        float carry = min(k * maxC / 0.15f, 1.0f);
+        for (int j = 0; j < 3; j++) {
+          float ideal = rgb[j] * k + err[i][j] * carry;
+          px[i][j]  = (uint8_t)constrain(ideal, 0.0f, 255.0f);
+          err[i][j] = ideal - px[i][j];
+        }
+      };
+      setLed(BOARD_WS_HI_IDX, hi);
+      setLed(BOARD_WS_LO_IDX, lo);
+    } else {
+      colon0On = colon1On = false;
+    }
+
+    if (memcmp(px, last, sizeof(px))) {
+      memcpy(last, px, sizeof(px));
+      colonLedWrite(px);
+    }
+  }
+}
+
+#else  // neon colon
 // Whether SEC_1 exists on this board at all (a hardware fact, board.h) is
 // separate from whether it's actually wired up on this particular unit (a
 // runtime choice, cfg.neon1Fitted -- see the comment on that field). This
@@ -484,6 +620,7 @@ static void applyColon() {
   neonPwmWrite(0, neonDuty(a));
   neonPwmWrite(1, neonDuty(b));   // b is already 0 when !dual -- harmless either way
 }
+#endif // BOARD_HAS_WS2812
 
 // ---- Buzzer ----------------------------------------------------------------
 #if BOARD_HAS_BUZZER
@@ -536,7 +673,9 @@ static void fadeTask(void *) {
       }
       if (p == 255) fadeDurMs = 0;
     }
+#if !BOARD_HAS_WS2812
     applyColon();
+#endif
 #if BOARD_HAS_BUZZER
     serviceBeeper();
 #endif
@@ -580,7 +719,9 @@ static void buildMasks() {
 void display_init() {
   for (int i = 0; i < 10; i++) { pinMode(CATHODE_PINS[i], OUTPUT); digitalWrite(CATHODE_PINS[i], LOW); }
   for (int i = 0; i < BOARD_TUBES; i++) { pinMode(ANODE_PINS[i], OUTPUT); digitalWrite(ANODE_PINS[i], LOW); }
+#if BOARD_HAS_BUZZER
   pinMode(PIN_BUZZER, OUTPUT); digitalWrite(PIN_BUZZER, LOW);
+#endif
 
   for (int i = 0; i < BOARD_TUBES; i++) {
     shOld[i] = shNew[i] = BLANK; shFade[i] = 255; pushTube(i); vOnTicks[i] = 0;
@@ -590,9 +731,13 @@ void display_init() {
   buildMasks();
   hvPwmSetup();
   hvPwmWrite(0);
+#if BOARD_HAS_WS2812
+  colonLedSetup();
+#else
   neonPwmSetup();
   neonPwmWrite(0, 0);
   neonPwmWrite(1, 0);
+#endif
 #if BOARD_HAS_LED_BL
   blPwmSetup();
   blPwmWrite(0);
@@ -601,6 +746,9 @@ void display_init() {
 
   xTaskCreatePinnedToCore(hvTask,   "hv",   3072, nullptr, 3, nullptr, 0);
   xTaskCreatePinnedToCore(fadeTask, "fade", 2048, nullptr, 2, nullptr, 1);
+#if BOARD_HAS_WS2812
+  xTaskCreatePinnedToCore(colonLedTask, "colon", 3072, nullptr, 3, nullptr, 1);
+#endif
 }
 
 void display_setDigits(const uint8_t digits[BOARD_TUBES], uint16_t fadeMs) {
@@ -670,8 +818,10 @@ void display_park(bool parked) {
   if (parked) {
     hvEnable = false;
     hvPwmWrite(0);
+#if !BOARD_HAS_WS2812                 // the LED task sees muxHold and goes dark
     neonPwmWrite(0, 0);
     neonPwmWrite(1, 0);
+#endif
 #if BOARD_HAS_LED_BL
     blPwmWrite(0);
 #endif
