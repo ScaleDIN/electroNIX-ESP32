@@ -121,6 +121,9 @@ Z5730M is the same tube without the contrast-filter coating.
   (fuse, bulk cap, L1, Q3, ladder, C19 at the left edge). No signal except
   PWM and VBUS uses the top layer above it, so the ground there stays whole.
   R10 sits at the converter so +170 V stays away from the ESP32.
+- **Teardrops (both 4-tube boards):** on pads and vias where the track is
+  narrower than the pad. The setting is stored on each pad and via. After
+  moving tracks, run *Edit → Edit Teardrops*, refill zones and rerun DRC.
 - **Tube mounting (4-tube board):** each tube is soldered to the inner ring of
   a round 13-pin adapter, which plugs into the base board. Both boards use the
   same socket pins (1.35 mm body, 1.48 mm ridge, 0.5 mm tail), collar on top:
