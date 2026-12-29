@@ -243,8 +243,10 @@ void IRAM_ATTR onMuxTick() {
 
 // ---- Core 2.x / 3.x shims --------------------------------------------------
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3
+#if !BOARD_HV_SPREAD
 static void hvPwmSetup()          { ledcAttach(PIN_HV_PWM, HV_PWM_FREQ, HV_PWM_RES); }
 static void hvPwmRaw(uint32_t d)  { ledcWrite(PIN_HV_PWM, d); }
+#endif
 #if !BOARD_HAS_WS2812
 static void neonPwmSetup() {
   ledcAttach(PIN_NEON0, NEON_PWM_FREQ, NEON_PWM_RES);
@@ -266,6 +268,9 @@ static void muxTimerSetup() {
 #else
 static void hvPwmSetup()          { ledcSetup(0, HV_PWM_FREQ, HV_PWM_RES); ledcAttachPin(PIN_HV_PWM, 0); }
 static void hvPwmRaw(uint32_t d)  { ledcWrite(0, d); }
+#if BOARD_HV_SPREAD
+#error "BOARD_HV_SPREAD needs ESP32 core 3.x"
+#endif
 // Channels 0 and 2 are already taken by the HV gate and (where fitted) the
 // LED backlight; the neons get 3 and 4.
 #if !BOARD_HAS_WS2812
@@ -309,6 +314,7 @@ static uint32_t neonDuty(float k) {
 }
 #endif
 
+#if !BOARD_HV_SPREAD
 static inline void hvPwmWrite(uint32_t duty) {
 #if HV_PWM_INVERT
   hvPwmRaw(((1UL << HV_PWM_RES) - 1) - duty);
@@ -316,6 +322,70 @@ static inline void hvPwmWrite(uint32_t duty) {
   hvPwmRaw(duty);
 #endif
 }
+
+#else
+// ---- Spread-spectrum boost drive -------------------------------------------
+// MCPWM, not LEDC. Changing an LEDC divider while the timer runs can stall it
+// for 12.8 us (seen on a scope), and a stall during the on-time doubles the
+// peak current in L1. MCPWM takes a new period and on-time only at the start
+// of a cycle, so a hop can never stretch a pulse.
+#include <driver/mcpwm_prelude.h>
+static const uint32_t HV_TICK_HZ   = 40000000;
+static const uint32_t HV_ON_MAX    =             // on-time clamp, in ticks
+    (uint32_t)((uint64_t)HV_TICK_HZ * HV_DUTY_MAX / ((1UL << HV_PWM_RES) - 1) / HV_PWM_FREQ);
+static mcpwm_timer_handle_t hvTimer = nullptr;
+static mcpwm_cmpr_handle_t  hvCmp   = nullptr;
+static mcpwm_gen_handle_t   hvGen   = nullptr;
+
+static void hvPwmSetup() {
+  const mcpwm_generator_action_t on  = HV_PWM_INVERT ? MCPWM_GEN_ACTION_LOW  : MCPWM_GEN_ACTION_HIGH;
+  const mcpwm_generator_action_t off = HV_PWM_INVERT ? MCPWM_GEN_ACTION_HIGH : MCPWM_GEN_ACTION_LOW;
+  mcpwm_timer_config_t t = {};
+  t.clk_src = MCPWM_TIMER_CLK_SRC_DEFAULT;
+  t.resolution_hz = HV_TICK_HZ;
+  t.count_mode = MCPWM_TIMER_COUNT_MODE_UP;
+  t.period_ticks = HV_TICK_HZ / HV_PWM_FREQ;
+  t.flags.update_period_on_empty = true;
+  ESP_ERROR_CHECK(mcpwm_new_timer(&t, &hvTimer));
+  mcpwm_oper_handle_t oper = nullptr;
+  mcpwm_operator_config_t o = {};
+  ESP_ERROR_CHECK(mcpwm_new_operator(&o, &oper));
+  ESP_ERROR_CHECK(mcpwm_operator_connect_timer(oper, hvTimer));
+  mcpwm_comparator_config_t c = {};
+  c.flags.update_cmp_on_tez = true;
+  ESP_ERROR_CHECK(mcpwm_new_comparator(oper, &c, &hvCmp));
+  ESP_ERROR_CHECK(mcpwm_comparator_set_compare_value(hvCmp, 1));
+  mcpwm_generator_config_t g = {};
+  g.gen_gpio_num = PIN_HV_PWM;
+  ESP_ERROR_CHECK(mcpwm_new_generator(oper, &g, &hvGen));
+  ESP_ERROR_CHECK(mcpwm_generator_set_force_level(hvGen, HV_PWM_INVERT, true));   // held off
+  ESP_ERROR_CHECK(mcpwm_generator_set_action_on_timer_event(hvGen,
+      MCPWM_GEN_TIMER_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, MCPWM_TIMER_EVENT_EMPTY, on)));
+  ESP_ERROR_CHECK(mcpwm_generator_set_action_on_compare_event(hvGen,
+      MCPWM_GEN_COMPARE_EVENT_ACTION(MCPWM_TIMER_DIRECTION_UP, hvCmp, off)));
+  ESP_ERROR_CHECK(mcpwm_timer_enable(hvTimer));
+  ESP_ERROR_CHECK(mcpwm_timer_start_stop(hvTimer, MCPWM_TIMER_START_NO_STOP));
+}
+
+// Called every 2 ms by hvTask; each call hops to a random frequency. The
+// converter runs discontinuous, so its power goes as on-time^2 * frequency:
+// scaling the on-time by 1 / sqrt(f / f0) keeps power the same across hops.
+static void hvPwmWrite(uint32_t duty) {
+  static bool held = true;
+  if (duty == 0) {
+    if (!held) { mcpwm_generator_set_force_level(hvGen, HV_PWM_INVERT, true); held = true; }
+    return;
+  }
+  const float k = 1.0f + (BOARD_HV_SPREAD / 100.0f) * ((float)(esp_random() % 2001) - 1000.0f) / 1000.0f;
+  const float period = (float)HV_TICK_HZ / HV_PWM_FREQ;
+  uint32_t on = (uint32_t)lroundf(period * duty / ((1 << HV_PWM_RES) - 1) / sqrtf(k));
+  if (on < 1) on = 1;
+  if (on > HV_ON_MAX) on = HV_ON_MAX;
+  mcpwm_timer_set_period(hvTimer, (uint32_t)lroundf(period / k));
+  mcpwm_comparator_set_compare_value(hvCmp, on);
+  if (held) { mcpwm_generator_set_force_level(hvGen, -1, true); held = false; }
+}
+#endif
 
 // ---- HV regulator ----------------------------------------------------------
 // hvEnable starts true on purpose, for the same reason effBright starts

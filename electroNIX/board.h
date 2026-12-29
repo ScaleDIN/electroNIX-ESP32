@@ -142,6 +142,7 @@
   #define BOARD_HAS_SECONDS  1
   #define BOARD_USE_SERIAL   0   // GPIO1/GPIO3 free for I2C (or W_6/unused if BOARD_HAS_LED_BL)
   #define BOARD_HV_LOGIC_FET 1   // IRLR3110Z - direct 3.3 V drive is fine
+  #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
   #define BOARD_NEON1_OPTIONAL 0
   // Colon wiring is user-defined. The firmware always drives SEC_0 (GPIO4)
   // and SEC_1 (GPIO5); what you connect to them is up to you. Common
@@ -194,6 +195,7 @@
   #define BOARD_WS_LO_IDX    1   // D22
   #define BOARD_WS_WRN_IDX   1   // time-not-trusted warning (lower dot)
   #define BOARD_COLON_BR     8   // default colon %; these LEDs sit bare in the board, 40 is glaring
+  #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
   #define BOARD_HV_DUTY_MAX  420 // 41 % of 1023; keeps the L1 peak near 1.9 A if regulation fails
 
 #elif BOARD == BOARD_ELECTRONIX_2
@@ -212,6 +214,14 @@
 // BOARD_COLON_BR: default colon LED brightness, %.
 #ifndef BOARD_COLON_BR
 #define BOARD_COLON_BR 40
+#endif
+
+// BOARD_HV_SPREAD: spread spectrum for the boost converter, as +/- % around
+// its nominal frequency. Smears the 32 kHz tone that nearby circuits pick up;
+// it does not lower the total energy. 0 = fixed frequency. Up to 30 keeps the
+// lowest frequency above hearing.
+#ifndef BOARD_HV_SPREAD
+#define BOARD_HV_SPREAD 0
 #endif
 
 // BOARD_DUP_COLON: both physical colon gap positions are wired in parallel to
