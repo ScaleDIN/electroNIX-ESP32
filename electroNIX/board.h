@@ -33,7 +33,7 @@
 #define BOARD_NICK2_IN12_6T  103     // NickTwo IN-12: same, 6 tubes (HH:MM:SS)
 
 // ------------------------------------------------------------------ select v
-#define BOARD  7
+#define BOARD  8
 // ------------------------------------------------------------------
 
 // ---- TESTA-only build options ---------------------------------------------
@@ -193,6 +193,8 @@
   #define BOARD_WS_HI_IDX    0   // D21
   #define BOARD_WS_LO_IDX    1   // D22
   #define BOARD_WS_WRN_IDX   1   // time-not-trusted warning (lower dot)
+  #define BOARD_COLON_BR     8   // default colon %; these LEDs sit bare in the board, 40 is glaring
+  #define BOARD_HV_DUTY_MAX  420 // 41 % of 1023; keeps the L1 peak near 1.9 A if regulation fails
 
 #elif BOARD == BOARD_ELECTRONIX_2
   #error "BOARD_ELECTRONIX_2 is obsolete. For a fresh ESP32 retrofit of an " \
@@ -207,6 +209,11 @@
 #endif
 
 // ---- Flags that only some boards set; default to 0 for all others ----------
+// BOARD_COLON_BR: default colon LED brightness, %.
+#ifndef BOARD_COLON_BR
+#define BOARD_COLON_BR 40
+#endif
+
 // BOARD_DUP_COLON: both physical colon gap positions are wired in parallel to
 // the same SEC_0 / SEC_1 drive lines.  The firmware colon logic is unchanged;
 // only the web UI preview needs to know so it can mirror the HH:MM dots onto

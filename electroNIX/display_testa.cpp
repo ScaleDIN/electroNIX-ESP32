@@ -130,7 +130,10 @@ static const uint8_t PIN_LIGHT    = 34;    // JASNOSC
 static const float    HV_DIV_RATIO = (430.0f + 6.2f) / 6.2f;   // 70.35 on all three
 static const uint32_t HV_PWM_FREQ  = 32000;   // matches the original AVR firmware
 static const uint8_t  HV_PWM_RES   = 10;
-static const uint32_t HV_DUTY_MAX  = 700;     // ~41 % absolute clamp
+#ifndef BOARD_HV_DUTY_MAX
+#define BOARD_HV_DUTY_MAX 700               // 68 % of 1023
+#endif
+static const uint32_t HV_DUTY_MAX  = BOARD_HV_DUTY_MAX;   // absolute clamp
 static const float    HV_OV_CUT    = 12.0f;
 
 // ---- Neon colon dimming -----------------------------------------------------
@@ -330,11 +333,23 @@ static volatile bool  hvEnable = true, hvFault = false;
 static volatile float hvVolts = 0, hvDutyPct = 0;
 static volatile uint32_t hvCuts = 0;
 
+// hvTask (core 0) and readLight() (core 1) share ADC1. The driver does not wait
+// when the ADC is busy: the read fails and comes back as 0, which would make the
+// 170 V rail look low. Locked per sample, so the light sensor cannot hold up the
+// regulator for more than one conversion. Created in display_init().
+static SemaphoreHandle_t adcMutex = nullptr;
+static uint32_t adcReadMv(uint8_t pin) {
+  xSemaphoreTake(adcMutex, portMAX_DELAY);
+  uint32_t mv = analogReadMilliVolts(pin);
+  xSemaphoreGive(adcMutex);
+  return mv;
+}
+
 // Trimmed mean of four samples. The SAR ADC throws occasional wild readings
 // and the 70:1 divider turns one outlier into tens of volts.
 static float readHv() {
   float a[4];
-  for (int i = 0; i < 4; i++) a[i] = analogReadMilliVolts(PIN_HV_SENSE);
+  for (int i = 0; i < 4; i++) a[i] = adcReadMv(PIN_HV_SENSE);
   for (int i = 1; i < 4; i++)
     for (int j = i; j > 0 && a[j] < a[j-1]; j--) { float t=a[j]; a[j]=a[j-1]; a[j-1]=t; }
   return (a[1] + a[2]) * 0.5f * 0.001f * HV_DIV_RATIO * cfg.hvTrim;
@@ -385,7 +400,7 @@ static uint16_t lightPP = 0;
 // UI can show how much noise is arriving.
 static float readLight() {
   float a[16];
-  for (int i = 0; i < 16; i++) a[i] = analogReadMilliVolts(PIN_LIGHT);
+  for (int i = 0; i < 16; i++) a[i] = adcReadMv(PIN_LIGHT);
   for (int i = 1; i < 16; i++)
     for (int j = i; j > 0 && a[j] < a[j-1]; j--) { float t=a[j]; a[j]=a[j-1]; a[j-1]=t; }
   lightPP = (uint16_t)(a[15] - a[0]);
@@ -727,6 +742,7 @@ void display_init() {
     shOld[i] = shNew[i] = BLANK; shFade[i] = 255; pushTube(i); vOnTicks[i] = 0;
   }
 
+  adcMutex = xSemaphoreCreateMutex();
   analogSetAttenuation(ADC_11db);
   buildMasks();
   hvPwmSetup();
