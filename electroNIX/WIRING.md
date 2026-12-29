@@ -237,6 +237,26 @@ UI to flip the mapping without rewiring.
 
 ---
 
+# electroNIX USB LED (`BOARD_ELECTRONIX_USB_LED`)
+
+`#define BOARD 8`
+
+The 4-tube USB-C board with an LED colon
+(`hardware/electroNIX-USB/kicad-4tube-led/`). The ESP32 is on the board, so
+there is nothing to rewire. The pin map is the electroNIX 4 one, except:
+
+- **GPIO4** carries SK6812 data to D21 (upper dot), then D22 (lower dot).
+- **GPIO5** is unconnected.
+- **GPIO1/GPIO3** are the CH340C serial port (115200 baud log), so a DS3231
+  can't use them.
+- **No buzzer.**
+
+Colour, brightness, fade curve and breathe floor are under **Colon LEDs** in
+the web UI. There is no centre LED, so *Centre glow* isn't offered. Until the
+time is trusted, the upper dot stays off and the lower one blinks.
+
+---
+
 # Deprecated board targets
 
 The following board definitions remain in the firmware but are no longer

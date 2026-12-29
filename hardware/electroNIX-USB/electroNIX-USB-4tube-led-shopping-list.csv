@@ -1,0 +1,44 @@
+﻿Category,Part,Package / file,Needed,Order (with spares),Refs,Example part no.,LCSC no.,Notes
+Tubes,Z573M nixie tube (RFT),13 leads,4,4,N1 N2 N3 N4,,,Spare tube optional
+ICs,USBLC6-2SC6 USB ESD protection,SOT-23-6,1,2,U1,,,
+ICs,AMS1117-3.3 regulator,SOT-223,1,2,U2,AMS1117-3.3,C6186,
+ICs,CH340C USB serial (the C version),SOIC-16,1,2,U3,,,
+ICs,ESP32-WROOM-32E-N4 module,module,1,1,U4,,,
+Transistors,MMBT3904,SOT-23,2,5,Q1 Q2,MMBT3904(RANGE:100-300),C20526,
+Transistors,IRLR3110ZPBF MOSFET,TO-252,1,2,Q3,,,Logic-level part: do not substitute an IRF840
+Transistors,MMBTA42 NPN 300 V,SOT-23,14,20,Q4 Q6 Q8 Q10 Q12 Q13 Q14 Q15 Q16 Q17 Q18 Q19 Q20 Q21,MMBTA42,C20069138,
+Transistors,MMBTA92 PNP 300 V,SOT-23,4,8,Q5 Q7 Q9 Q11,MMBTA92,C20069146,
+Diodes,"SMBJ5.0CA TVS, bidirectional",SMB,1,2,D1,SMBJ5.0CA,C19077559,
+Diodes,BPW34 or HPDB3J light sensor,"DIL-2, 5.08 mm pitch",1,1,D2,,,Fitted on the tube side
+Diodes,10MQ100N Schottky 100 V,SMA,7,10,D3 D4 D5 D6 D7 D8 D9,,,
+Diodes,BAT54S dual Schottky,SOT-23,1,3,D10,BAT54S,C7420333,
+Diodes,1N4148W,SOD-123,11,20,D11 D12 D13 D14 D15 D16 D17 D18 D19 D20 D23,1N4148W,C81598,
+Diodes,"SK6812MINI-E RGB LED, reverse mount",3535 with leads,2,5,D21 D22,,,Must be the MINI-E
+Power,"Resettable fuse, 1.1 A hold",SMD 1206,1,2,F1,,,
+Power,"USB-C socket, GCT USB4105, 16 pin",SMD,1,2,J1,,,
+Power,"33 uH inductor, Wurth 7447715330",12 x 12 mm,1,1,L1,,,CHECK before ordering: 33 uH and saturation current at least 2.5 A
+Capacitors,22 uF 35 V tantalum,7343-31 (D),2,3,C1 C10,,,Stripe = positive
+Capacitors,10 uF 50 V X5R,SMD 1206,2,5,C2 C27,CL31A106KBHNNNE,C13585,
+Capacitors,22 uF 25 V X5R,SMD 1206,2,5,C3 C6,CL31A226KAHNNNE,C12891,
+Capacitors,100 nF 50 V X7R,SMD 0805,8,20,C4 C5 C11 C25 C26 C7 C9 C20,CC0805KRX7R9BB104,C49678,
+Capacitors,1 uF 50 V X7R,SMD 0805,1,10,C8,CL21B105KBFNNNE,C28323,
+Capacitors,2.2 uF 100 V ceramic,SMD 1210,7,10,C12 C13 C14 C15 C16 C17 C18,,,Must be 100 V
+Capacitors,"2.2 uF 250 V electrolytic, radial","D8 mm, 2.5 mm pitch",1,2,C19,,,Lies flat. Polarised
+Capacitors,470 nF 50 V X7R,SMD 0805,4,10,C21 C22 C23 C24,CL21B474KBFNNNE,C13967,
+Resistors,5k1 1%,SMD 0805,2,15,R1 R2,0805W8F5101T5E,C27834,
+Resistors,10k 1%,SMD 0805,5,15,R3 R4 R5 R6 R9,0805W8F1002T5E,C17414,
+Resistors,1M 1%,SMD 0805,1,10,R7,0805W8F1004T5E,C17514,
+Resistors,10R 5%,SMD 0805,1,10,R8,0805W8F100JT5E,C17415,
+Resistors,430k 1%,SMD 1206,6,15,R10 R13 R17 R21 R25 R42,,,
+Resistors,6k2 1%,SMD 0805,1,10,R11,0805W8F6201T5E,C17767,
+Resistors,15k 1%,SMD 0805,4,15,R12 R16 R20 R24,0805W8F1502T5E,C17475,
+Resistors,100k 1%,SMD 0805,5,15,R14 R18 R22 R26 R43,0805W8F1003T5E,C149504,
+Resistors,5k6 1%,SMD 0805,4,15,R15 R19 R23 R27,0805W8F5601T5E,C4382,
+Resistors,6k8 1%,SMD 0805,10,20,R28 R29 R30 R31 R32 R33 R34 R35 R36 R37,0805W8F6801T5E,C17772,
+Resistors,330R 1%,SMD 0805,1,10,R44,0805W8F3300T5E,C17630,
+PCBs,"Clock PCB, LED version, 1.6 mm",electroNIX-USB-4tube-led-gerbers.zip,3,5,,,,1 to build + 2 bare for the pin-soldering stack. 5 is a common fab minimum
+PCBs,Tube adaptor PCB,electroNIX-USB-tube-adapter-gerbers.zip,4,10,,,,Not the older electroNIX2-socket-adapter zip
+PCBs,"Alignment PCB (pin jig), 1.6 mm",electroNIX-USB-pin-jig-gerbers.zip,1,5,,,,Only 1 is used. 5 is a common fab minimum
+Hardware,"Socket pin, 1.35 mm body, 1.48 mm ridge, 0.5 mm tail",,104,120,,,,26 per tube
+Hardware,M3 x 12 bolt,M3,4,4,,,,For the pin-soldering stack
+Hardware,M3 nut,M3,4,4,,,,For the pin-soldering stack

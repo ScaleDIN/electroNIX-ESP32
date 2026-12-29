@@ -115,7 +115,7 @@ struct Config {
   // Counting from the top, LEDs 2 and 4 land where colon dots belong; the
   // remaining three (top, middle, bottom) are decorative.
   uint8_t colonR = 255, colonG = 100, colonB = 20;   // warm amber default
-  uint8_t colonBr = 40;                              // % overall
+  uint8_t colonBr = BOARD_COLON_BR;                  // % overall
   // Brightness of the two colon-dot LEDs in COLON_CENTERGLOW mode, as a
   // percentage of the centre decorative LED.  0 = dots off, 100 = all even.
   uint8_t colonOuterPct = 50;

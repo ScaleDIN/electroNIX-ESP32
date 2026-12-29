@@ -16,6 +16,8 @@
                                      // in the profile below if the under-tube backlight is fitted).
                                      // Both colon positions wired in parallel (SEC_0 = all top neons,
                                      // SEC_1 = all bottom neons).
+#define BOARD_ELECTRONIX_USB_LED 8   // electroNIX-USB, LED colon variant (hardware/electroNIX-USB/kicad-4tube-led):
+                                     // 4 x Z573M, IRLR3110Z, two SK6812MINI-E as the colon
 // fourTINY (rev 11-11-2013) users: select BOARD_ELECTRONIX_4. The pin maps
 // are identical; only the boost FET differs (IRF840 needs a gate driver or a
 // logic-level replacement — see WIRING.md).  fourTINY had its own profile
@@ -31,7 +33,7 @@
 #define BOARD_NICK2_IN12_6T  103     // NickTwo IN-12: same, 6 tubes (HH:MM:SS)
 
 // ------------------------------------------------------------------ select v
-#define BOARD  7
+#define BOARD  8
 // ------------------------------------------------------------------
 
 // ---- TESTA-only build options ---------------------------------------------
@@ -109,6 +111,7 @@
   #define BOARD_HAS_SECONDS  0
   #define BOARD_USE_SERIAL   0   // GPIO1/GPIO3 reserved for optional DS3231 RTC (I2C SDA/SCL)
   #define BOARD_HV_LOGIC_FET 1   // IRLR3110Z - direct 3.3 V drive is fine
+  #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
   #define BOARD_DUAL_NEON    1   // SEC_0 and SEC_1 both fitted
   #define BOARD_NEON1_OPTIONAL 0  // fixed at the factory, not a runtime choice
 
@@ -140,6 +143,7 @@
   #define BOARD_HAS_SECONDS  1
   #define BOARD_USE_SERIAL   0   // GPIO1/GPIO3 free for I2C (or W_6/unused if BOARD_HAS_LED_BL)
   #define BOARD_HV_LOGIC_FET 1   // IRLR3110Z - direct 3.3 V drive is fine
+  #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
   #define BOARD_NEON1_OPTIONAL 0
   // Colon wiring is user-defined. The firmware always drives SEC_0 (GPIO4)
   // and SEC_1 (GPIO5); what you connect to them is up to you. Common
@@ -171,6 +175,30 @@
   #define BOARD_DUAL_NEON    1
   #define BOARD_NEON1_OPTIONAL 1
 
+#elif BOARD == BOARD_ELECTRONIX_USB_LED
+  // Same circuit and pin map as the electroNIX 3 apart from the colon: two
+  // SK6812MINI-E in one chain on GPIO4 (D21 upper, then D22 lower). GPIO5 is
+  // unconnected.
+  #define BOARD_NAME       "electroNIX USB LED"
+  #define BOARD_TUBES        4
+  #define BOARD_HAS_HV       1
+  #define BOARD_HAS_SENSOR   1
+  #define BOARD_HAS_BUZZER   0   // none fitted; GPIO0 only does boot/auto-reset
+  #define BOARD_HAS_LED_BL   0
+  #define BOARD_HAS_SECONDS  0
+  #define BOARD_USE_SERIAL   1   // GPIO1/GPIO3 go to the CH340C
+  #define BOARD_HV_LOGIC_FET 1   // IRLR3110Z - direct 3.3 V drive is fine
+  #define BOARD_NEON1_OPTIONAL 0
+  #define BOARD_HAS_WS2812   1
+  #define BOARD_WS_COLS      1
+  #define BOARD_WS_PER_COL   2   // colon dots only, no spare LEDs
+  #define BOARD_WS_HI_IDX    0   // D21
+  #define BOARD_WS_LO_IDX    1   // D22
+  #define BOARD_WS_WRN_IDX   1   // time-not-trusted warning (lower dot)
+  #define BOARD_COLON_BR     8   // default colon %; these LEDs sit bare in the board, 40 is glaring
+  #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
+  #define BOARD_HV_DUTY_MAX  420 // 41 % of 1023; keeps the L1 peak near 1.9 A if regulation fails
+
 #elif BOARD == BOARD_ELECTRONIX_2
   #error "BOARD_ELECTRONIX_2 is obsolete. For a fresh ESP32 retrofit of an " \
          "electroNIX 2 PCB, select BOARD_ELECTRONIX_4_6T (#define BOARD 7). " \
@@ -184,6 +212,19 @@
 #endif
 
 // ---- Flags that only some boards set; default to 0 for all others ----------
+// BOARD_COLON_BR: default colon LED brightness, %.
+#ifndef BOARD_COLON_BR
+#define BOARD_COLON_BR 40
+#endif
+
+// BOARD_HV_SPREAD: spread spectrum for the boost converter, as +/- % around
+// its nominal frequency. Smears the 32 kHz tone that nearby circuits pick up;
+// it does not lower the total energy. 0 = fixed frequency. Up to 30 keeps the
+// lowest frequency above hearing.
+#ifndef BOARD_HV_SPREAD
+#define BOARD_HV_SPREAD 0
+#endif
+
 // BOARD_DUP_COLON: both physical colon gap positions are wired in parallel to
 // the same SEC_0 / SEC_1 drive lines.  The firmware colon logic is unchanged;
 // only the web UI preview needs to know so it can mirror the HH:MM dots onto
@@ -224,6 +265,11 @@
 
 #if BOARD_HAS_HV && !BOARD_HV_LOGIC_FET && !HV_GATE_FITTED
   #error "This board's boost MOSFET is an IRF840, which will not switch from 3.3 V logic. Fit a gate driver (TC4420 / MCP1407 / UCC27517 from +12 V) or an inverting 2N7002 stage with HV_PWM_INVERT 1, then set HV_GATE_FITTED to 1. See WIRING.md."
+#endif
+
+#if BOARD_USE_SERIAL && BOARD_HAS_RTC && (BOARD_RTC_SDA == 1 || BOARD_RTC_SCL == 3)
+  #error "This board uses GPIO1/GPIO3 for its USB serial port. " \
+         "Set BOARD_HAS_RTC 0, or move BOARD_RTC_SDA / BOARD_RTC_SCL."
 #endif
 
 #if BOARD_HAS_LED_BL && BOARD_HAS_RTC

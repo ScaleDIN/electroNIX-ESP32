@@ -1,0 +1,5 @@
+(version 1)
+# The SK6812MINI-E legs solder right beside the cutout the lens sits in.
+(rule "LED pads beside aperture"
+  (condition "A.Type == 'Pad' && (A.memberOfFootprint('D21') || A.memberOfFootprint('D22'))")
+  (constraint edge_clearance (min 0.35mm)))

@@ -826,6 +826,9 @@ static void handleConfigGet() {
 #endif
 #if BOARD_HAS_WS2812
   caps += "\"ws2812\",";
+  #if BOARD_WS_PER_COL > 2
+  caps += "\"wsaccent\",";      // has decorative LEDs besides the two dots
+  #endif
 #endif
 #if BOARD_HAS_SECONDS
   caps += "\"sec\",";
