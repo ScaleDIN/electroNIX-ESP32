@@ -196,6 +196,8 @@
   #define BOARD_WS_LO_IDX    1   // D22
   #define BOARD_WS_WRN_IDX   1   // time-not-trusted warning (lower dot)
   #define BOARD_COLON_BR     8   // default colon %; these LEDs sit bare in the board, 40 is glaring
+  #define BOARD_DIM_RGB      70, 40, 0    // low-step correction, by eye with the web page's Compare
+  #define BOARD_COLON_RGB    255, 64, 0   // amber by eye on SK6812MINI-E; 255,100,20 looks pale
   #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
   #define BOARD_HV_DUTY_MAX  420 // 41 % of 1023; keeps the L1 peak near 1.9 A if regulation fails
 
@@ -215,6 +217,16 @@
 // BOARD_COLON_BR: default colon LED brightness, %.
 #ifndef BOARD_COLON_BR
 #define BOARD_COLON_BR 40
+#endif
+
+// BOARD_COLON_RGB: default colon LED colour, as raw LED drive levels.
+#ifndef BOARD_COLON_RGB
+#define BOARD_COLON_RGB 255, 100, 20
+#endif
+
+// BOARD_DIM_RGB: default dimR, dimG, dimB (see led_dither.h).
+#ifndef BOARD_DIM_RGB
+#define BOARD_DIM_RGB 0, 0, 0
 #endif
 
 // BOARD_HV_SPREAD: spread spectrum for the boost converter, as +/- % around

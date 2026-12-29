@@ -16,6 +16,14 @@
 // simply not offered in the UI (board.h capability flags control which
 // panels appear) but stay in the struct so the layout is stable across
 // builds.
+static constexpr uint8_t BOARD_RGB_(int i) {
+  const uint8_t c[3] = { BOARD_COLON_RGB };
+  return c[i];
+}
+static constexpr int16_t BOARD_DIM_(int i) {
+  const int16_t c[3] = { BOARD_DIM_RGB };
+  return c[i];
+}
 struct Config {
   // ---- network + time ---------------------------------------------------
   char ssid[33]   = "";
@@ -114,13 +122,17 @@ struct Config {
   // The Nick2's five LEDs sit in a vertical line between digits 2 and 3.
   // Counting from the top, LEDs 2 and 4 land where colon dots belong; the
   // remaining three (top, middle, bottom) are decorative.
-  uint8_t colonR = 255, colonG = 100, colonB = 20;   // warm amber default
+  uint8_t colonR = BOARD_RGB_(0), colonG = BOARD_RGB_(1), colonB = BOARD_RGB_(2);   // see BOARD_COLON_RGB
   uint8_t colonBr = BOARD_COLON_BR;                  // % overall
   // Brightness of the two colon-dot LEDs in COLON_CENTERGLOW mode, as a
   // percentage of the centre decorative LED.  0 = dots off, 100 = all even.
   uint8_t colonOuterPct = 50;
   uint8_t colonAccent = 0;   // spare LEDs: 0 off, 1 dim glow, 2 match colon
   uint8_t accentDim = 15;    // % of colon brightness
+  // Light missing from each colour's lowest steps, % of a step. Raise one if
+  // that colour fades out of the mix when the LEDs are dim.
+  int16_t dimR = BOARD_DIM_(0), dimG = BOARD_DIM_(1), dimB = BOARD_DIM_(2);
+  uint8_t colonNight = 100;  // colon LEDs in the night window, % of their normal level
   // Whichever LED is first in the data chain is assumed to be physically at
   // the top of the column. Some boards are wired the other way round --
   // first-in-chain at the bottom -- which makes every colon animation (and
@@ -152,6 +164,17 @@ extern Config cfg;
 // Colon animation has to stay locked to the displayed time rather than to
 // millis(), or a blink drifts against the seconds. Back-ends use these.
 bool     core_secondIsEven();
+
+// Dim-colour calibration of the colon LEDs (see led_dither.h).
+// core_dimTest(): -1 = off, 0-2 = compare red, green or blue, 3 = compare the
+// colon colour. core_dimLoss() gives the sliders' unsaved values meanwhile.
+int  core_dimTest();
+void core_dimLoss(float loss[3]);
+float core_dimLevel();       // light level to compare at, in LED steps
+
+// 1.0 by day; the "colon at night" setting during the night window.
+float core_colonScale();
+
 uint16_t core_msIntoSecond();
 
 // True once the clock is running on a time it actually trusts -- an NTP

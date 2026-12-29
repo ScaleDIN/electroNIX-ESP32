@@ -356,6 +356,7 @@ void IRAM_ATTR onMuxTick() {
 // Arduino wrapper (rmtInit / rmt_obj_t), because the wrapper's shape has
 // varied between core versions while the IDF API is stable on 2.x and 3.x.
 #include <driver/rmt.h>
+#include "led_dither.h"
 
 static const rmt_channel_t WS_CHAN = RMT_CHANNEL_0;
 static const uint8_t WS_CLK_DIV   = 4;         // 80 MHz / 4 = 20 MHz -> 50 ns/tick
@@ -415,7 +416,7 @@ static ColonMode colonMode = COLON_BLINK;
 // ---- Colon task: shared animation math, WS2812 or neon output -------------
 static void colonTask(void *) {
 #if BOARD_HAS_WS2812
-  static float   dsError[WS2812_COUNT][3] = {{0}};
+  static LedDither<WS2812_COUNT> dither(0.25f);
   static uint8_t lastPx [WS2812_COUNT][3] = {{0}};
 #endif
 
@@ -423,6 +424,11 @@ static void colonTask(void *) {
     if (muxHold) { vTaskDelay(pdMS_TO_TICKS(10)); continue; }
 
     float    base = (effBright / 100.0f) * (cfg.colonBr / 100.0f);
+#if BOARD_HAS_WS2812
+    // Same perceptual gamma as the tubes, so the colon dims with them at night.
+    // Not for neon lamps, which go out below a certain level.
+    base *= effBright / 100.0f * core_colonScale();
+#endif
     bool     even = core_secondIsEven();
     uint16_t ms   = core_msIntoSecond();
 
@@ -480,25 +486,9 @@ static void colonTask(void *) {
     // ---- WS2812 output: render all columns (one per colon position) --------
     uint8_t px[WS2812_COUNT][3] = {{0}};
 
-    // Delta-sigma quantiser: maps a 0..1 brightness to an 8-bit RGB triplet
-    // with error diffusion so fractional targets dither smoothly.
-    auto setLed = [&](int i, float k) {
-      float maxComp = fmaxf(fmaxf((float)cfg.colonR, (float)cfg.colonG),
-                            fmaxf((float)cfg.colonB, 1.0f));
-      float target       = base * k;
-      float totalIntensity = target * maxComp;
-      float dampening    = (totalIntensity < 0.15f) ? totalIntensity / 0.15f : 1.0f;
-      float idealR = cfg.colonR * target + dsError[i][0] * dampening;
-      float idealG = cfg.colonG * target + dsError[i][1] * dampening;
-      float idealB = cfg.colonB * target + dsError[i][2] * dampening;
-      uint8_t r = (idealR >= 255) ? 255 : (idealR <= 0 ? 0 : (uint8_t)idealR);
-      uint8_t g = (idealG >= 255) ? 255 : (idealG <= 0 ? 0 : (uint8_t)idealG);
-      uint8_t b = (idealB >= 255) ? 255 : (idealB <= 0 ? 0 : (uint8_t)idealB);
-      dsError[i][0] = idealR - r;
-      dsError[i][1] = idealG - g;
-      dsError[i][2] = idealB - b;
-      px[i][0] = r; px[i][1] = g; px[i][2] = b;
-    };
+    const uint8_t rgb[3] = { cfg.colonR, cfg.colonG, cfg.colonB };
+    float loss[3]; core_dimLoss(loss);
+    auto setLed = [&](int i, float k) { dither.set(i, base * k, rgb, loss, px[i]); };
 
     float acc = 0;
     if (!untrusted) {
@@ -506,7 +496,9 @@ static void colonTask(void *) {
       else if (cfg.colonAccent == 2) { acc = (colonMode != COLON_ALTERNATE) ? fmaxf(hi, lo) : 0; }
     }
 
-    for (int col = 0; col < BOARD_WS_COLS; col++) {
+    const int cal = core_dimTest();
+    if (cal >= 0) dither.calibrate(COLON_DOT_HI, COLON_DOT_LO, cal, core_dimLevel(), rgb, loss, px);
+    else for (int col = 0; col < BOARD_WS_COLS; col++) {
       int off = col * BOARD_WS_PER_COL;
       if (colonMode == COLON_CENTERGLOW && !untrusted) {
         float outerFrac = cfg.colonOuterPct / 100.0f;
@@ -543,7 +535,7 @@ static void colonTask(void *) {
                                        : (uint8_t)(base * lo   * 255));
 #endif
 
-    vTaskDelay(pdMS_TO_TICKS(2));
+    vTaskDelay(pdMS_TO_TICKS(1));           // fast enough to hide the dithering
   }
 }
 
@@ -569,7 +561,9 @@ void display_init() {
   rc.channel                 = WS_CHAN;
   rc.gpio_num                = (gpio_num_t)PIN_WS2812;
   rc.clk_div                 = WS_CLK_DIV;
-  rc.mem_block_num           = 1;
+  // All 256 items, so a whole 10-LED frame (240) fits and the 40 kHz
+  // multiplex interrupt can't starve a refill. Nothing else uses RMT.
+  rc.mem_block_num           = 4;
   rc.tx_config.loop_en       = false;
   rc.tx_config.carrier_en    = false;
   rc.tx_config.idle_output_en= true;
@@ -594,7 +588,7 @@ void display_init() {
 #endif
 
   xTaskCreatePinnedToCore(fadeTask,  "fade",  2048, nullptr, 2, nullptr, 1);
-  xTaskCreatePinnedToCore(colonTask, "colon", 2048, nullptr, 3, nullptr, 1);
+  xTaskCreatePinnedToCore(colonTask, "colon", 3072, nullptr, 3, nullptr, 1);
 
   // Multiplex timer
 #if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 3

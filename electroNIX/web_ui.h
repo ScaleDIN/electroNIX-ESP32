@@ -91,6 +91,12 @@ input.num{width:76px}
 button{background:#241a10;border:1px solid #3d2d1b;color:var(--amber);
 border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer;letter-spacing:.04em}
 button:hover{background:#2e2113}
+.steps{line-height:1.45}
+.steps b{color:var(--amber);font-weight:400}
+.steps ol{margin:6px 0 0;padding-left:20px;color:var(--dim)}
+.steps li{margin:3px 0}
+.dimrow.unused{opacity:.4}
+button.on{background:var(--amber);color:#17100a}
 .btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}
 .fs .btns{margin:4px 0 8px}
 #brPrev{background:#0a0806;border:1px solid var(--line);border-radius:6px}
@@ -244,6 +250,8 @@ body.cap-ws2812 .cap-neon-colon { display:none }
    <span><input type="time" id="nightS"> <input type="time" id="nightE"></span></div>
  <div class="row"><label>Night brightness<small>0 = tubes off</small></label>
    <span><input type="range" id="nightBr" min="0" max="100"><b id="nightBrV"></b>%</span></div>
+ <div class="row cap-ws2812"><label>Colon at night<small>% of its normal level, on top of the night brightness; needs Night mode on</small></label>
+   <span><input type="range" id="colonNight" min="1" max="100"><b id="colonNightV"></b>%</span></div>
 </details>
 
 <details class="fs cap-led" id="d-led"><summary>Under-tube backlight</summary>
@@ -267,6 +275,25 @@ body.cap-ws2812 .cap-neon-colon { display:none }
    <option value="2">Match the colon</option></select></div>
  <div class="row"><label>Dim glow / breathe floor<small>ambient level for dim glow; minimum brightness at the bottom of breathe</small></label>
    <span><input type="range" id="accentDim" min="0" max="50"><b id="accentDimV"></b>%</span></div>
+ <div class="row"><div class="steps"><b>Colours when dim</b> &mdash; for a colon that changes colour as it gets darker.
+  Do this in a dark room:
+  <ol><li>Tap <b>Compare</b> next to Red. The colon's two dots turn red.</li>
+  <li>Move the Red slider until the <b>lower dot is as bright as the upper one</b>.</li>
+  <li>Do the same for Green and Blue. A greyed-out colour isn't in your colon colour, so skip it.</li>
+  <li>Tap <b>Check colon colour</b>. Both dots should look the same. Then <b>Save settings</b>.</li></ol></div></div>
+ <div class="row wide dimrow" data-ch="0"><label for="dimR">Red<small>&minus; lower dot dimmer &nbsp;&middot;&nbsp; + lower dot brighter</small></label>
+   <span><input type="range" id="dimR" min="-80" max="80" step="5"><b id="dimRV"></b>
+   <button data-dim="0" onclick="dimTest(0)">Compare</button></span></div>
+ <div class="row wide dimrow" data-ch="1"><label for="dimG">Green<small>&minus; lower dot dimmer &nbsp;&middot;&nbsp; + lower dot brighter</small></label>
+   <span><input type="range" id="dimG" min="-80" max="80" step="5"><b id="dimGV"></b>
+   <button data-dim="1" onclick="dimTest(1)">Compare</button></span></div>
+ <div class="row wide dimrow" data-ch="2"><label for="dimB">Blue<small>&minus; lower dot dimmer &nbsp;&middot;&nbsp; + lower dot brighter</small></label>
+   <span><input type="range" id="dimB" min="-80" max="80" step="5"><b id="dimBV"></b>
+   <button data-dim="2" onclick="dimTest(2)">Compare</button></span></div>
+ <div class="row"><label>Brightness while comparing<small>if they are hard to match, go up; if too bright at 30, hold thin paper over both dots</small></label>
+   <span><input type="range" id="dimLvl" min="30" max="100" step="5" value="60"><b id="dimLvlV"></b></span></div>
+ <div class="row"><span class="trims"><button data-dim="3" onclick="dimTest(3)">Check colon colour</button>
+   <button onclick="dimTest(-1)">Stop comparing</button></span></div>
  <div class="row"><label>Fade curve<small>brightness shape for blink &amp; alternate transitions</small></label>
    <select id="fadeCurve">
    <option value="0">Gamma (x&sup3;) &mdash; slow start, quick finish</option>
@@ -406,14 +433,14 @@ function idle(){$('msg').textContent=dirty?'Unsaved changes':'';$('msg').classLi
 function say(t,ms){idle();$('msg').textContent=t;$('msg').classList.remove('dirty');clearTimeout(msgT);msgT=setTimeout(idle,ms||4000)}
 function setDirty(v){dirty=v;clearTimeout(msgT);idle()}
 document.querySelectorAll('.fs').forEach(d=>['input','change'].forEach(n=>d.addEventListener(n,e=>{
- if(e.target.id!='impf')setDirty(true)})));
+ if(!['impf','dimLvl'].includes(e.target.id))setDirty(true)})));
 let NT=4;
 const KB=['use24','leadZero','brAuto','nightEn','colonNightOff','chime','secEn','ledEn','ledNight','ntpSmooth','colonReversed','neon1Fitted'];
 const KV=['colon','fadeMs','dateEvery','dateFmt','dateDur','brMan','brMin','brMax','nightBr',
 'poisonMin','hvSet','hvTrim','ntp1','ntp2','tz','ssid','host','secMode','ledBr',
 'lightDark','lightBright','ntpEvery','poisonSec','poisonStyle','brSpeed','colonBr',
 'colonAccent','accentDim','portalSec','colonBrNeon','colonOuterPct',
-'fadeCurve','fadeCurveFloor'];
+'fadeCurve','fadeCurveFloor','dimR','dimG','dimB','colonNight'];
 const KT=['nightS','nightE'];
 
 const m2t=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -446,6 +473,11 @@ function mirror(){
  ['fadeMs','brMan','nightBr','ledBr','colonBr','accentDim','colonBrNeon','colonOuterPct','fadeCurveFloor'].forEach(k=>{
    const e=$(k+'V'); if(e) e.textContent=$(k).value;
  });
+ // Colours the colon doesn't use need no correction.
+ const hx=$('colonHex').value;
+ document.querySelectorAll('.dimrow').forEach(r=>r.classList.toggle('unused',hx.substr(1+2*r.dataset.ch,2)=='00'));
+ ['colonNight','dimLvl'].forEach(k=>{$(k+'V').textContent=$(k).value});
+ ['dimR','dimG','dimB'].forEach(k=>{const v=+$(k).value;$(k+'V').textContent=(v>0?'+':'')+v});
  const t=tauFromSpeed(+$('brSpeed').value);
  $('brSpeedV').textContent=t<1?t.toFixed(1)+' s':Math.round(t)+' s';
  drawPreview();
@@ -502,6 +534,20 @@ function buildTrims(n){
   $('trimbox').appendChild(w);
  }
 }
+
+// -- Dim-colour calibration: the colon shows reference (upper) and dim (lower) --
+const DIM=['dimR','dimG','dimB'];
+let dimCh=-1,dimT=0,dimEnd=0;
+const dimMark=c=>document.querySelectorAll('[data-dim]').forEach(b=>b.classList.toggle('on',c>=0&&+b.dataset.dim==c));
+async function dimTest(c){
+ dimCh=c;clearTimeout(dimEnd);
+ dimMark(c);
+ await act('dimcal&c='+c+'&r='+$('dimR').value+'&g='+$('dimG').value+'&b='+$('dimB').value+'&l='+$('dimLvl').value);
+ if(c>=0)dimEnd=setTimeout(()=>{dimCh=-1;dimMark(-1)},120000);
+}
+$('colonNight').addEventListener('input',mirror);
+[...DIM,'dimLvl'].forEach(k=>$(k).addEventListener('input',()=>{mirror();
+ if(dimCh>=0){clearTimeout(dimT);dimT=setTimeout(()=>dimTest(dimCh),150)}}));
 
 // -- Load/save --
 async function load(){

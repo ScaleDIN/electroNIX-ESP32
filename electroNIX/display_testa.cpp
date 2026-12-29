@@ -498,6 +498,7 @@ static uint8_t effBright = 60;
 // Two LEDs are 48 items, which fits one 64-item RMT block, so the 40 kHz
 // multiplex interrupt can't starve a transfer.
 #include <driver/rmt.h>
+#include "led_dither.h"
 #define WS_COUNT (BOARD_WS_PER_COL * BOARD_WS_COLS)
 static_assert(WS_COUNT * 24 < 64, "colon chain must fit one RMT block");
 
@@ -536,12 +537,12 @@ static void colonLedSetup() {
   colonLedWrite(off);
 }
 
-// Runs every 2 ms so the dithering of low levels is too fast to see. Started
+// Runs every 1 ms so the dithering of low levels is too fast to see. Started
 // from display_init(), so the untrusted-time warning works during boot.
 static void colonLedTask(void *) {
-  static float   err[WS_COUNT][3] = {{0}};
+  static LedDither<WS_COUNT> dither(0.5f);
   static uint8_t last[WS_COUNT][3] = {{0}};
-  for (;; vTaskDelay(pdMS_TO_TICKS(2))) {
+  for (;; vTaskDelay(pdMS_TO_TICKS(1))) {
     uint8_t px[WS_COUNT][3] = {{0}};
 
     if (!muxHold) {                            // parked = LEDs off
@@ -580,25 +581,21 @@ static void colonLedTask(void *) {
       if (!core_timeTrusted()) { hi = 0; lo = even ? g_on : g_off; }
 
       // Same perceptual gamma as the tubes, so the colon tracks them at night.
-      float base = (effBright / 100.0f) * (effBright / 100.0f) * (cfg.colonBr / 100.0f);
+      float base = (effBright / 100.0f) * (effBright / 100.0f) * (cfg.colonBr / 100.0f)
+                   * core_colonScale();
       hi *= base; lo *= base;
       colon0On = hi > 0.002f;                  // web preview and getStatus
       colon1On = lo > 0.002f;
 
       const uint8_t rgb[3] = { cfg.colonR, cfg.colonG, cfg.colonB };
-      const float maxC = max(max(rgb[0], rgb[1]), rgb[2]);
-      auto setLed = [&](int i, float k) {
-        // Carry less of the rounding error as the LED nears black, so the end
-        // of a fade doesn't turn into isolated single-step flashes.
-        float carry = min(k * maxC / 0.15f, 1.0f);
-        for (int j = 0; j < 3; j++) {
-          float ideal = rgb[j] * k + err[i][j] * carry;
-          px[i][j]  = (uint8_t)constrain(ideal, 0.0f, 255.0f);
-          err[i][j] = ideal - px[i][j];
-        }
-      };
-      setLed(BOARD_WS_HI_IDX, hi);
-      setLed(BOARD_WS_LO_IDX, lo);
+      float loss[3]; core_dimLoss(loss);
+      const int cal = core_dimTest();
+      if (cal >= 0) {
+        dither.calibrate(BOARD_WS_HI_IDX, BOARD_WS_LO_IDX, cal, core_dimLevel(), rgb, loss, px);
+      } else {
+        dither.set(BOARD_WS_HI_IDX, hi, rgb, loss, px[BOARD_WS_HI_IDX]);
+        dither.set(BOARD_WS_LO_IDX, lo, rgb, loss, px[BOARD_WS_LO_IDX]);
+      }
     } else {
       colon0On = colon1On = false;
     }
