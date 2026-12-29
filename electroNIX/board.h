@@ -111,6 +111,7 @@
   #define BOARD_HAS_SECONDS  0
   #define BOARD_USE_SERIAL   0   // GPIO1/GPIO3 reserved for optional DS3231 RTC (I2C SDA/SCL)
   #define BOARD_HV_LOGIC_FET 1   // IRLR3110Z - direct 3.3 V drive is fine
+  #define BOARD_HV_SPREAD    15  // +/- % hop of the 32 kHz boost frequency, see below
   #define BOARD_DUAL_NEON    1   // SEC_0 and SEC_1 both fitted
   #define BOARD_NEON1_OPTIONAL 0  // fixed at the factory, not a runtime choice
 
