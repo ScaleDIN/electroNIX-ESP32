@@ -144,7 +144,7 @@ static String getEffectiveHost() {
   X(secEn) X(secMode) X(ledEn) X(ledBr) X(ledNight) \
   X(colonR) X(colonG) X(colonB) X(colonBr) X(colonOuterPct) X(colonAccent) X(colonReversed) \
   X(neon1Fitted) X(accentDim) X(portalSec) X(colonBrNeon) \
-  X(fadeCurve) X(fadeCurveFloor)
+  X(fadeCurve) X(fadeCurveFloor) X(dimR) X(dimG) X(dimB) X(colonNight)
 
 #define CFG_ARRAYS(X) \
   X(trim) X(cathOrder) X(anodeOrder)
@@ -303,6 +303,23 @@ bool core_timeTrusted() {
   return lastSyncAt && (time(nullptr) - lastSyncAt) < TRUST_STALE_S;
 }
 
+static int      dimTestCh = -1;
+static uint32_t dimTestUntil = 0;
+static int16_t  dimPreview[3];
+static float    dimLevel = 0.6f;
+static bool     nightNow = false;
+int core_dimTest() {
+  if (dimTestCh >= 0 && (int32_t)(millis() - dimTestUntil) >= 0) dimTestCh = -1;
+  return dimTestCh;
+}
+void core_dimLoss(float loss[3]) {
+  const int16_t saved[3] = { cfg.dimR, cfg.dimG, cfg.dimB };
+  const int16_t *v = (core_dimTest() >= 0) ? dimPreview : saved;
+  for (int i = 0; i < 3; i++) loss[i] = v[i] / 100.0f;
+}
+float core_dimLevel()   { return dimLevel; }
+float core_colonScale() { return nightNow ? cfg.colonNight / 100.0f : 1.0f; }
+
 bool core_flashWriteSafe() {
   return (effBrightness == 0) || (poisonUntil != 0) || otaActive;
 }
@@ -339,17 +356,21 @@ static void applyTime() {
 // lives in RTC memory (free, survives resets and OTA) and only reaches flash
 // every six hours, deferred until the display won't notice.
 static void persistTime(bool force = false) {
-  static uint32_t nextWrite = 0, deadline = 0;
+  static uint32_t lastWrite = 0, deadline = 0;
+  static bool written = false;
   if (!timeSynced) return;
   uint32_t now = millis();
   rtcEpoch = (uint32_t)time(nullptr);
   rtcMagic = RTC_MAGIC;
   if (!force) {
-    if (now < nextWrite) return;
+    // Elapsed time, not a stored "next" time: that wraps round to a small
+    // number near 49.7 days of uptime and let every call through.
+    if (written && now - lastWrite < 6UL * 3600000UL) return;
     if (!deadline) deadline = now + 600000UL;
     if (!core_flashWriteSafe() && (int32_t)(now - deadline) < 0) return;
   }
-  nextWrite = now + 6UL * 3600000UL;
+  lastWrite = now;
+  written = true;
   deadline = 0;
   prefs.begin("nixie", false);
   prefs.putULong("epoch", rtcEpoch);
@@ -425,7 +446,8 @@ static void updateBrightness(const tm &t) {
   b = cfg.brMan;
 #endif
 
-  if (inNightWindow(t.tm_hour * 60 + t.tm_min)) b = cfg.nightBr;
+  nightNow = inNightWindow(t.tm_hour * 60 + t.tm_min);
+  if (nightNow) b = cfg.nightBr;
   if (!displayOn) b = 0;
   effBrightness = b;
   display_setBrightness(b);
@@ -924,6 +946,10 @@ static void handleConfigPost() {
   U8("colonOuterPct", cfg.colonOuterPct, 0, 100);
   U8("colonAccent", cfg.colonAccent, 0, 2);
   U8("accentDim", cfg.accentDim, 0, 50);
+  auto Dim = [&](const char *k, int16_t &v) {
+    if (server.hasArg(k)) v = constrain(server.arg(k).toInt(), -80, 80); };
+  U8("colonNight", cfg.colonNight, 1, 100);
+  Dim("dimR", cfg.dimR); Dim("dimG", cfg.dimG); Dim("dimB", cfg.dimB);
   U8("colonBrNeon", cfg.colonBrNeon, 0, 100);
   U8("fadeCurve", cfg.fadeCurve, 0, 2);
   U8("fadeCurveFloor", cfg.fadeCurveFloor, 0, 100);
@@ -1048,6 +1074,16 @@ static void handleAction() {
     if (n < 1 || n > TUBES) { server.send(400, "text/plain", "Tube must be 1-" + String(TUBES) + "."); return; }
     testTube = n - 1; testDigit = -1; testUntil = millis() + 15000; lastShownSec = -1;
     server.send(200, "text/plain", "Lighting position " + String(n) + " for 15 s.");
+  } else if (d == "dimcal") {
+    // c = 0-2 red/green/blue, 3 = colon colour, -1 = stop; r,g,b = slider
+    // values; l = level, % of an LED step
+    const int c = server.arg("c").toInt();
+    if (c < 0 || c > 3) { dimTestCh = -1; server.send(200, "text/plain", "Colon back to normal."); return; }
+    const char *const names[] = { "r", "g", "b" };
+    for (int i = 0; i < 3; i++) dimPreview[i] = constrain(server.arg(names[i]).toInt(), -80, 80);
+    if (server.hasArg("l")) dimLevel = constrain(server.arg("l").toInt(), 30, 200) / 100.0f;
+    dimTestUntil = millis() + 120000; dimTestCh = c;
+    server.send(200, "text/plain", "Comparing for 2 minutes. Make the lower dot match the upper one.");
   } else if (d == "testoff") {
     testDigit = testTube = -1; lastShownSec = -1;
     server.send(200, "text/plain", "Back to the time.");
